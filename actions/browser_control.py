@@ -544,7 +544,6 @@ def _open_native(url: str, browser_name: Optional[str]) -> str:
             try:
                 subprocess.Popen(
                     [exe] + _launch_flags(name) + ([url] if url else []),
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 )
                 return _native_outcome(name, url)
             except Exception as e:
@@ -565,7 +564,6 @@ def _open_native(url: str, browser_name: Optional[str]) -> str:
         else:
             subprocess.Popen(
                 ["xdg-open", url],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
         # HANDED TO THE OPERATING SYSTEM, NOT CONFIRMED.
         #

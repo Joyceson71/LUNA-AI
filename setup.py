@@ -25,7 +25,7 @@ MAX_PY = (3, 13)        # highest version this is actually tested on
 
 
 def _run(label: str, args: list[str]) -> None:
-    print(f"\n▶ {label}")
+    print(f"\n▶ {label}", flush=True)
     subprocess.run(args, check=True)
 
 
@@ -55,22 +55,24 @@ def _check_python() -> None:
         sys.exit(1)
 
 
-def _check_assets() -> None:
+def _check_assets() -> bool:
     """The avatar's face is a shipped file; a truncated clone should say so."""
     face = HERE / "core" / "face_model.obj"
-    if not face.exists() or face.stat().st_size < 4096:
+    if not face.is_file() or face.stat().st_size < 4096:
         print(
             "\n⚠️  core/face_model.obj is missing or truncated — the avatar will "
             "fall back to the plain glowing core.\n"
             "    Re-clone the repository, or fetch that one file again."
         )
+        return False
+    return True
 
 
 def verify_setup() -> bool:
     """Verify system requirements and asset integrity without running install."""
     print(f"🔍 Checking MARK LVII environment — OS: {OS or 'unknown'}, Python {sys.version_info[0]}.{sys.version_info[1]}")
     _check_python()
-    _check_assets()
+    all_ok = _check_assets()
 
     core_modules = [
         ("PyQt6", "PyQt6"),
@@ -81,7 +83,6 @@ def verify_setup() -> bool:
         ("bs4", "bs4"),
         ("psutil", "psutil"),
     ]
-    all_ok = True
     for label, mod in core_modules:
         try:
             __import__(mod)
@@ -93,7 +94,7 @@ def verify_setup() -> bool:
     if all_ok:
         print("\n✅ Core dependencies and assets verified successfully!")
     else:
-        print("\n⚠️  Some dependencies are missing. Run `python setup.py` to install.")
+        print("\n⚠️  Setup verification failed. See the diagnostics above.")
     return all_ok
 
 
@@ -107,7 +108,7 @@ def main() -> None:
 
     # requirements.txt filters OS-specific extras by itself via pip markers.
     _run("Installing Python dependencies (OS-specific extras auto-filtered)…",
-         [sys.executable, "-m", "pip", "install", "-r", "requirements.txt"])
+         [sys.executable, "-m", "pip", "install", "-r", str(HERE / "requirements.txt")])
 
     # Chromium covers Chrome/Edge/Opera/Brave/Vivaldi; Firefox for Firefox.
     # (Safari automation additionally needs: python -m playwright install webkit)
@@ -129,13 +130,11 @@ def main() -> None:
     if OS == "Windows":
         try:
             import win32com.client  # noqa: F401
-        except ImportError:
-            postinstall = Path(sys.executable).parent / "Scripts" / "pywin32_postinstall.py"
+        except ImportError as e:
             print(
-                "\n⚠️  pywin32 did not register correctly — desktop-shortcut "
+                f"\n⚠️  pywin32 could not be imported ({e}) — desktop-shortcut "
                 "creation will use a slower fallback. To fix it, run:\n"
-                f'    "{sys.executable}" -m pip install --force-reinstall pywin32\n'
-                f'    "{sys.executable}" "{postinstall}" -install'
+                f'    "{sys.executable}" -m pip install --force-reinstall pywin32'
             )
     elif OS == "Linux":
         print(
@@ -160,4 +159,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    # Redirected output on Windows otherwise uses the legacy ANSI code page,
+    # which cannot encode the status symbols printed before installation.
+    if sys.platform == "win32" and not sys.stdout.isatty() and sys.stdout.encoding.lower() != "utf-8":
+        sys.stdout.reconfigure(encoding="utf-8")
     main()

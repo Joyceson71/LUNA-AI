@@ -107,8 +107,6 @@ def _launch_windows(app_name: str) -> bool:
         try:
             subprocess.Popen(
                 [resolved],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
             )
             return True
         except Exception as exc:
@@ -143,7 +141,7 @@ def _launch_macos(app_name: str) -> bool:
     if binary:
         try:
             subprocess.Popen(
-                [binary], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                [binary]
             )
             return True
         except Exception:
@@ -167,7 +165,7 @@ def _launch_linux(app_name: str) -> bool:
                 continue
             try:
                 subprocess.Popen(
-                    [path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                    [path]
                 )
                 return True
             except Exception:
@@ -182,7 +180,7 @@ def _launch_linux(app_name: str) -> bool:
     if binary:
         try:
             subprocess.Popen(
-                [binary], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                [binary]
             )
             return True
         except Exception:

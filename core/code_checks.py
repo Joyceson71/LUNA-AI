@@ -445,6 +445,20 @@ def _missing_module(err: str) -> str:
     return m.group(1).split(".")[0] if m else ""
 
 
+def _log_harness_output(log, *streams) -> None:
+    for stream in streams:
+        if isinstance(stream, bytes):   # TimeoutExpired carries bytes even in text mode
+            stream = stream.decode("utf-8", "replace")
+        for line in (stream or "").splitlines():
+            if line.startswith("@@RUN@@ "):
+                continue
+            message = line.removeprefix("@@QT@@ ")
+            if log is None:
+                print(message, file=sys.stderr)
+            else:
+                log(message)
+
+
 def runtime_problems(folder: Path, written: dict[str, str], originals: dict[str, str],
                      stack: dict, log=None, timeout: float = 90.0) -> dict[str, str]:
     """{path: problem} from importing the changed Python modules that are safe
@@ -482,8 +496,10 @@ def runtime_problems(folder: Path, written: dict[str, str], originals: dict[str,
             cwd=str(folder), env=env, capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=limit)
     except subprocess.TimeoutExpired as e:
+        _log_harness_output(log, e.stdout, e.stderr)
         return _froze(e, plugin_runs or py[:1], limit)
-    raw = r.stdout.rpartition("@@REPORT@@")[2].strip()
+    prefix, marker, raw = r.stdout.rpartition("@@REPORT@@")
+    _log_harness_output(log, prefix if marker else r.stdout, r.stderr)
     try:
         report = json.loads(raw)
     except ValueError:

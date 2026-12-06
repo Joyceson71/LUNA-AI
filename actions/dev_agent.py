@@ -304,18 +304,21 @@ def _open_vscode(project_dir: Path) -> bool:
         r"C:\Program Files\Microsoft VS Code\bin\code.cmd",
     ]
     for cmd in vscode_candidates:
-        try:
-            subprocess.Popen(
-                [cmd, str(project_dir)],
-                shell=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL
-            )
-            time.sleep(1.5)
-            print(f"[DevAgent] 💻 VSCode opened: {project_dir}")
-            return True
-        except Exception:
+        executable = shutil.which(cmd)
+        if not executable:
             continue
+        try:
+            process = subprocess.Popen([executable, str(project_dir)])
+            try:
+                status = process.wait(timeout=1.5)
+            except subprocess.TimeoutExpired:
+                status = None
+            if status in (0, None):
+                print(f"[DevAgent] Requested VS Code for {project_dir}")
+                return True
+            print(f"[DevAgent] VS Code launcher exited with status {status}")
+        except OSError as exc:
+            print(f"[DevAgent] Could not launch VS Code: {exc}")
     return False
 
 def _run_project(run_command: str, project_dir: Path, timeout: int = 30) -> str:

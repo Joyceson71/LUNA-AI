@@ -104,8 +104,6 @@ def _open_app(app_name: str) -> bool:
                 try:
                     subprocess.Popen(
                         launcher,
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
                     )
                     launched = True
                     break

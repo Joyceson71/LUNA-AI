@@ -20,23 +20,12 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
-import io
 import json
 import os
 import sys
 import threading
 import time
 import traceback
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
-ROOT = os.path.abspath(sys.argv[1])
-SPEC = json.loads(sys.argv[2])
-sys.path.insert(0, ROOT)
-os.chdir(ROOT)
-
-report = {"imports": {}, "plugins": {}}
-qt_messages: list[str] = []
 
 
 def _trace(kind: str, text: str) -> None:
@@ -46,18 +35,11 @@ def _trace(kind: str, text: str) -> None:
     while holding the interpreter lock — after that nothing in this process
     runs again, not even a watchdog. These lines are what the parent reads
     when it has to kill the process, so it can still say what happened."""
-    try:
-        sys.stderr.write(f"@@{kind}@@ {text}\n")
-        sys.stderr.flush()
-    except Exception:
-        pass
+    print(f"@@{kind}@@ {text}", file=sys.stderr, flush=True)
 
 
 def _stub_models() -> None:
-    try:
-        from core import gemini
-    except Exception:
-        return
+    from core import gemini
     gemini.call = lambda *a, **k: None
     gemini.text = lambda *a, **k: k.get("default", "")
     gemini.as_json = lambda *a, **k: k.get("default")
@@ -113,43 +95,46 @@ class Player:
     current_file = None
 
 
-def main() -> None:
+def main(root: str, spec: dict) -> None:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    sys.path.insert(0, root)
+    os.chdir(root)
+    report = {"imports": {}, "plugins": {}}
+    qt_messages: list[str] = []
+
     # The JARVIS profile recreates the app's arrangement: one QApplication on
     # this thread, model calls stubbed. Any other project gets neither — its
     # own `core` package, if it has one, is not ours to import.
     app = None
-    if SPEC.get("profile") == "jarvis":
-        try:
-            from PyQt6.QtCore import qInstallMessageHandler
-            from PyQt6.QtWidgets import QApplication
-            app = QApplication.instance() or QApplication([])
+    if spec.get("profile") == "jarvis":
+        from PyQt6.QtCore import qInstallMessageHandler
+        from PyQt6.QtWidgets import QApplication
+        app = QApplication.instance() or QApplication([])
 
-            def handler(_mode, _ctx, msg):
-                qt_messages.append(str(msg))
-                _trace("QT", str(msg))
-            qInstallMessageHandler(handler)
-        except Exception:
-            app = None
+        def handler(_mode, _ctx, msg):
+            qt_messages.append(str(msg))
+            _trace("QT", str(msg))
+        qInstallMessageHandler(handler)
         _stub_models()
 
-    for mod in SPEC.get("imports", []):
+    for mod in spec.get("imports", []):
         try:
             importlib.import_module(mod)
             report["imports"][mod] = ""
         except BaseException:
             report["imports"][mod] = traceback.format_exc(limit=6)[-1500:]
 
-    for rel in SPEC.get("plugins", []):
+    for rel in spec.get("plugins", []):
         res = {"error": "", "warnings": [], "calls": [], "returned": None, "seconds": 0}
         report["plugins"][rel] = res
-        path = os.path.join(ROOT, rel)
+        path = os.path.join(root, rel)
         stem = os.path.splitext(os.path.basename(rel))[0]
         try:
             from core.plugin_loader import _call_run, _validate
-            spec = importlib.util.spec_from_file_location(f"plugins.{stem}", path)
-            module = importlib.util.module_from_spec(spec)
+            plugin_spec = importlib.util.spec_from_file_location(f"plugins.{stem}", path)
+            module = importlib.util.module_from_spec(plugin_spec)
             sys.modules[f"plugins.{stem}"] = module
-            spec.loader.exec_module(module)
+            plugin_spec.loader.exec_module(module)
             rec = _validate(module, os.path.basename(rel))
             if not rec.valid:
                 res["error"] = f"The plugin loader rejects it: {rec.error}"
@@ -195,13 +180,12 @@ def main() -> None:
         else:
             res["returned"] = box.get("value")
 
-    sys.stdout = sys.__stdout__
-    print("@@REPORT@@" + json.dumps(report, default=str))
-    sys.stdout.flush()
+    sys.stderr.flush()
+    print("@@REPORT@@" + json.dumps(report, default=str), file=sys.__stdout__, flush=True)
     os._exit(0)
 
 
 if __name__ == "__main__":
-    # Plugins print; keep their output out of the report line.
-    sys.stdout = io.StringIO()
-    main()
+    # Keep stdout available for the report and preserve plugin diagnostics.
+    sys.stdout = sys.stderr
+    main(os.path.abspath(sys.argv[1]), json.loads(sys.argv[2]))
