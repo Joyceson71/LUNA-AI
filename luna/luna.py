@@ -25,7 +25,7 @@ HELP = """Talk to Luna, or use these local commands:
 Use /edit with an existing UTF-8 file. You review the diff before saving."""
 
 
-def api(path, payload=None):
+def api(path, payload=None, on_chunk=None):
     base = os.getenv("LUNA_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
     if urlsplit(base).hostname not in {"localhost", "127.0.0.1", "::1"}:
         raise ValueError("LUNA_OLLAMA_URL must point to the local machine.")
@@ -33,7 +33,23 @@ def api(path, payload=None):
     request = Request(base + path, body, {"Content-Type": "application/json"})
     try:
         with urlopen(request, timeout=240 if body else 5) as response:
-            return json.load(response)
+            if on_chunk is None:
+                return json.load(response)
+            parts = []
+            for line in response:
+                if not line.strip():
+                    continue
+                event = json.loads(line)
+                if event.get("error"):
+                    raise ValueError(event["error"])
+                chunk = event.get("message", {}).get("content", "")
+                if chunk:
+                    parts.append(chunk)
+                    on_chunk(chunk)
+                if event.get("done"):
+                    event["message"] = {"content": "".join(parts)}
+                    return event
+            raise ValueError("Ollama stopped before finishing the reply.")
     except HTTPError as error:
         raise ValueError(f"Ollama HTTP {error.code}: {error.read(1200).decode(errors='replace')}") from error
 
@@ -73,7 +89,7 @@ class Luna:
         row = self.db.execute("SELECT value FROM settings WHERE name='voice'").fetchone()
         self.voice = row is None or row[0] == "on"
 
-    def ask(self, question, material="", history=True, editing=False):
+    def ask(self, question, material="", history=True, editing=False, on_chunk=None):
         if not self.model:
             names = [m["name"] for m in api("/api/tags")["models"] if "qwen" in m["name"].lower() and "cloud" not in m["name"].lower()]
             if not names:
@@ -98,8 +114,8 @@ class Luna:
         size = sum(len(m["content"].encode()) + 32 for m in messages)
         if size > 5900:
             raise ValueError("This request exceeds Luna's context budget. Select a smaller file or shorten the question.")
-        reply = api("/api/chat", {"model": self.model, "messages": messages, "stream": False,
-                    "think": False, "options": {"num_ctx": 8192, "num_predict": 2048}})
+        reply = api("/api/chat", {"model": self.model, "messages": messages, "stream": on_chunk is not None, "keep_alive": "20m",
+                    "think": False, "options": {"num_ctx": 8192, "num_predict": 2048}}, on_chunk)
         content = reply["message"]["content"].strip()
         if reply.get("done_reason") == "length" or not content:
             raise ValueError("The model returned an incomplete answer. Try a smaller request.")
@@ -108,7 +124,7 @@ class Luna:
                 self.db.execute("INSERT INTO turns(question,answer) VALUES(?,?)", (question, content))
         return content
 
-    def command(self, line):
+    def command(self, line, on_chunk=None):
         phrases = (
             (r"(?:add (?:a )?task|create (?:a )?task)[: ]+(.+)", "/task"),
             (r"remember(?: that)?[: ]+(.+)", "/remember"),
@@ -219,7 +235,7 @@ class Luna:
             return self.ask(question.strip() or "Summarize this page excerpt.", excerpt, history=False)
         if cmd.startswith("/"):
             raise ValueError("Unknown command. Type /help.")
-        return self.ask(line, self.last_output.encode()[-1200:].decode(errors="ignore") if self.last_output else "")
+        return self.ask(line, self.last_output.encode()[-1200:].decode(errors="ignore") if self.last_output else "", on_chunk=on_chunk)
 
 
 def main():
@@ -239,15 +255,56 @@ def main():
                     break
                 if not line:
                     continue
-                answer = luna.command(line)
-                print("Luna >", answer)
                 if speech and speech.poll() is None:
                     speech.terminate()
-                if luna.voice and not args.quiet and line.split()[0] not in {"/run", "/help"}:
-                    speech = subprocess.Popen(["powershell.exe", "-NoProfile", "-File", str(ROOT / "speak.ps1")],
-                                              stdin=subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW)
-                    speech.stdin.write(answer[:900].encode("utf-8"))
-                    speech.stdin.close()
+                speech = None
+                streamed = False
+                pending = ""
+                spoken_chars = 0
+
+                def say(text):
+                    nonlocal speech, spoken_chars
+                    text = text[:900 - spoken_chars]
+                    if not text.strip():
+                        return
+                    spoken_chars += len(text)
+                    if speech is None:
+                        speech = subprocess.Popen(
+                            ["powershell.exe", "-NoProfile", "-File", str(ROOT / "speak.ps1"), "-Lines"],
+                            stdin=subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW)
+                    try:
+                        speech.stdin.write((" ".join(text.splitlines()) + "\n").encode("utf-8"))
+                        speech.stdin.flush()
+                    except (BrokenPipeError, OSError):
+                        pass
+
+                def display(chunk):
+                    nonlocal streamed, pending
+                    if not streamed:
+                        print("Luna > ", end="")
+                        streamed = True
+                    print(chunk, end="", flush=True)
+                    if luna.voice and not args.quiet:
+                        pending += chunk
+                        boundary = re.search(r"[.!?](?:\s+|$)|\n", pending)
+                        if boundary:
+                            say(pending[:boundary.end()])
+                            pending = pending[boundary.end():]
+
+                try:
+                    answer = luna.command(line, on_chunk=display)
+                    if streamed:
+                        print()
+                    else:
+                        print("Luna >", answer)
+                    if luna.voice and not args.quiet and line.split()[0] not in {"/run", "/help"}:
+                        say(pending if streamed else answer)
+                finally:
+                    if speech and speech.stdin:
+                        try:
+                            speech.stdin.close()
+                        except OSError:
+                            pass
             except (EOFError, KeyboardInterrupt):
                 break
             except Exception as error:
