@@ -85,7 +85,8 @@ class HudCanvas(QWidget):
             from memory.config_manager import get_hud_style
             self.hud_style = get_hud_style()
         except Exception:
-            self.hud_style = "face"
+            self.hud_style = "ghost"
+        self._ghost = QPixmap(str(Path(__file__).with_name("ghostos.png")))
         self._core_phase = 0.0
 
         self._tick       = 0
@@ -610,7 +611,14 @@ class HudCanvas(QWidget):
         band_t = 30.0
         band_h = max(60.0, sy - 14.0 - band_t)
 
-        if self._avatar is not None and self.hud_style == "face":
+        if self.hud_style == "ghost" and not self._ghost.isNull():
+            size = min(W * 0.52, band_h * 0.78)
+            size *= 1 + min(1.0, self._amp_disp) * 0.035
+            y = band_t + (band_h - size) / 2 + math.sin(self._core_phase * 1.5) * 3
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            p.drawPixmap(QRectF(cx - size / 2, y, size, size), self._ghost,
+                         QRectF(self._ghost.rect()))
+        elif self._avatar is not None and self.hud_style == "face":
             r_head = min(fw * 0.355, band_h / (self._avatar.SPAN + 0.08))
             head_cy = band_t + (band_h - self._avatar.SPAN * r_head) / 2.0 + r_head
             if self.muted:
