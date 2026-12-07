@@ -1,5 +1,5 @@
 """
-MARK LVII — one-time setup.
+LUNA 8.4 — one-time setup.
 
 Installs the Python dependencies for THIS operating system only: the OS-specific
 packages in requirements.txt carry `sys_platform` markers, so a macOS or Linux
@@ -47,7 +47,7 @@ def _check_python() -> None:
               f"{MAX_PY[0]}.{MAX_PY[1]} and run setup with that.")
         return
     if v < MIN_PY:
-        print(f"\n❌ Python {v[0]}.{v[1]} detected — MARK LVII needs at "
+    print(f"\n❌ Python {v[0]}.{v[1]} detected — LUNA 8.4 needs at "
               f"least Python {MIN_PY[0]}.{MIN_PY[1]}.")
         print("   Install a supported version and run setup with it, e.g.:")
         print(f"     py -{MIN_PY[0]}.{MIN_PY[1]} setup.py        (Windows)")
@@ -70,7 +70,7 @@ def _check_assets() -> bool:
 
 def verify_setup() -> bool:
     """Verify system requirements and asset integrity without running install."""
-    print(f"🔍 Checking MARK LVII environment — OS: {OS or 'unknown'}, Python {sys.version_info[0]}.{sys.version_info[1]}")
+    print(f"🔍 Checking LUNA 8.4 environment — OS: {OS or 'unknown'}, Python {sys.version_info[0]}.{sys.version_info[1]}")
     _check_python()
     all_ok = _check_assets()
 
@@ -102,7 +102,7 @@ def main() -> None:
     if "--check" in sys.argv or "--verify" in sys.argv:
         sys.exit(0 if verify_setup() else 1)
 
-    print(f"⚙  MARK LVII setup — detected OS: {OS or 'unknown'}, "
+    print(f"⚙  LUNA 8.4 setup — detected OS: {OS or 'unknown'}, "
           f"Python {sys.version_info[0]}.{sys.version_info[1]}")
     _check_python()
 
