@@ -74,7 +74,10 @@ def _threads() -> int:
         n = os.cpu_count() or 4
     except Exception:
         n = 4
-    return max(1, min(8, n // 2))
+    # Leave cores available for audio playback, Qt and Ollama.  Whisper's
+    # default of using every core increases contention and memory without
+    # improving short-command latency on this machine.
+    return max(1, min(4, n // 2))
 
 
 class WhisperSTT:

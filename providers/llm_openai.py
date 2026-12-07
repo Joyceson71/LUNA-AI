@@ -106,7 +106,7 @@ PRESETS: dict[str, str] = {
 # Cloud entries get none of this: they process prompts on hardware where it does
 # not show, and taking tools away from a capable model would be a loss for no
 # gain. Anybody can change or clear it under MORE.
-_LOCAL_BUDGET = {"max_tools": "14", "max_tool_chars": "12000"}
+_LOCAL_BUDGET = {"max_tools": "6", "max_tool_chars": "6000"}
 
 # What every entry resets when it is picked. All of these share ONE stored
 # config, so without it the model name from the last service carried over —

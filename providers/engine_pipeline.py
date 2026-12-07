@@ -61,7 +61,10 @@ from .base import DEFAULT_CAPS, FunctionCall, Msg
 # would still be an estimate for every model but one. Four characters per token
 # is close enough for a budget whose only job is to stay well inside a context
 # window.
-_DEFAULT_HISTORY_CHARS = 24_000
+# Keep the local chat context bounded.  Long histories duplicate every prior
+# turn in each Ollama request and are the largest avoidable source of RAM and
+# latency on small local models.
+_DEFAULT_HISTORY_CHARS = 12_000
 
 # ── Finding the end of a turn ────────────────────────────────────────────────
 # Gemini Live decides this on the server: it hears the user stop and closes the
