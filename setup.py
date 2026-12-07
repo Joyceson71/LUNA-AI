@@ -47,7 +47,7 @@ def _check_python() -> None:
               f"{MAX_PY[0]}.{MAX_PY[1]} and run setup with that.")
         return
     if v < MIN_PY:
-    print(f"\n❌ Python {v[0]}.{v[1]} detected — LUNA 8.4 needs at "
+        print(f"\n❌ Python {v[0]}.{v[1]} detected — LUNA 8.4 needs at "
               f"least Python {MIN_PY[0]}.{MIN_PY[1]}.")
         print("   Install a supported version and run setup with it, e.g.:")
         print(f"     py -{MIN_PY[0]}.{MIN_PY[1]} setup.py        (Windows)")
