@@ -353,7 +353,7 @@ def _load_system_prompt() -> str:
         return PROMPT_PATH.read_text(encoding="utf-8")
     except Exception:
         return (
-            "You are JARVIS, Tony Stark's AI assistant. "
+            "You are LUNA, a helpful desktop AI assistant. "
             "Be concise, direct, and always use the provided tools to complete tasks. "
             "Never simulate or guess results — always call the appropriate tool."
         )
@@ -1379,15 +1379,24 @@ class JarvisLive:
         try:
             from memory.config_manager import load_api_keys
             _cfg = load_api_keys()
-            self._asst_name = (_cfg.get("assistant_name") or "JARVIS").strip()
+            self._asst_name = (_cfg.get("assistant_name") or "LUNA").strip()
             _user_name = (_cfg.get("user_name") or "").strip()
+            _preferred_language = str(_cfg.get("preferred_language") or "").strip().lower()
         except Exception:
-            self._asst_name = "JARVIS"
+            self._asst_name = "LUNA"
             _user_name = ""
+            _preferred_language = ""
 
         memory     = load_memory()
         mem_str    = format_memory_for_prompt(memory)
         sys_prompt = _load_system_prompt()
+        if _preferred_language in {"en-in", "indian english", "english (india)"}:
+            sys_prompt += (
+                "\n\nLANGUAGE PREFERENCE: Respond in clear Indian English by default. "
+                "Use Indian English spelling, phrasing, date conventions and "
+                "polite conversational tone. Keep technical names and commands "
+                "unchanged. Switch language only when the user asks."
+            )
 
         now      = datetime.now()
         time_str = now.strftime("%A, %B %d, %Y — %I:%M %p")
