@@ -1933,7 +1933,7 @@ def _assistant_name() -> str:
         from memory.config_manager import get_assistant_name
         return get_assistant_name()
     except Exception:
-        return "JARVIS"
+        return "LUNA"
 
 
 def _ids(raw) -> set:
@@ -2061,7 +2061,7 @@ class Runtime:
                 self.queue_event(chat, "[EVENT] You sent a wake signal seven minutes ago and the "
                                  "computer has not checked in. Tell the user briefly, in their "
                                  "language: the usual causes are the wake signal not reaching it, "
-                                 "or JARVIS not set to auto-start and connect to the cloud on launch.")
+                                 "or LUNA not set to auto-start and connect to the cloud on launch.")
             finally:
                 self._waking.discard(chat or 0)
         threading.Thread(target=wait, daemon=True, name="cloud-wake-watch").start()

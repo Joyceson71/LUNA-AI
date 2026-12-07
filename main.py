@@ -432,7 +432,7 @@ TOOL_DECLARATIONS = [
         "name": "manage_monitor",
         "description": (
             "Add, remove, or list background monitoring topics. "
-            "JARVIS checks these topics once a day and alerts the user when there is a new development. "
+            "LUNA checks these topics once a day and alerts the user when there is a new development. "
             "Use 'add' when the user says 'monitor X', 'track X', 'follow X'. "
             "Use 'remove' when the user says 'stop monitoring X'. "
             "Use 'list' when the user asks what is being monitored. "
@@ -458,7 +458,7 @@ TOOL_DECLARATIONS = [
         "description": (
             "Shuts down the assistant completely. "
             "Call this when the user expresses intent to end the conversation, "
-            "close the assistant, say goodbye, or stop Jarvis. "
+        "close the assistant, say goodbye, or stop Luna. "
             "The user can say this in ANY language."
         ),
         "parameters": {
@@ -763,7 +763,7 @@ class JarvisLive:
             try:
                 self.set_push_to_talk(True)
             except Exception as e:
-                print(f"[JARVIS] ⚠ Push-to-talk unavailable: {e}")
+                print(f"[LUNA] ⚠ Push-to-talk unavailable: {e}")
         # UI control surface for the Wake Word settings section.
         self.ui.wake_is_ready    = wake_is_ready          # () -> bool
         self.ui.wake_get_state   = self._wake_state       # () -> dict
@@ -939,7 +939,7 @@ class JarvisLive:
         try:
             await asyncio.wait_for(self._save_session_summary(), timeout=12)
         except Exception as e:
-            print(f"[JARVIS] session summary not saved on exit: {e!r}")
+            print(f"[LUNA] session summary not saved on exit: {e!r}")
 
     def _stop_engines(self) -> None:
         """Routines stop firing; a running background task stops after the round
@@ -965,7 +965,7 @@ class JarvisLive:
             try:
                 asyncio.run_coroutine_threadsafe(self._wrap_up(), loop).result(timeout)
             except Exception as e:
-                print(f"[JARVIS] wrap-up cut short: {e!r}")
+                print(f"[LUNA] wrap-up cut short: {e!r}")
         self._stop_engines()
 
     # ── Routines (core/routines) ─────────────────────────────────────────────────
@@ -1025,7 +1025,7 @@ class JarvisLive:
                 turns={"role": "user", "parts": [{"text": prompt}]},
                 turn_complete=True,
             )
-            print("[JARVIS] Proactive check-in.")
+            print("[LUNA] Proactive check-in.")
         except Exception as e:
             print(f"[Proactive] ⚠️ {e}")
 
@@ -1050,7 +1050,7 @@ class JarvisLive:
                     turns={"role": "user", "parts": [{"text": msg}]},
                     turn_complete=True,
                 )
-                print("[JARVIS] Monitor alert sent.")
+                print("[LUNA] Monitor alert sent.")
                 await asyncio.sleep(6)   # gap between consecutive alerts
         except Exception as e:
             print(f"[Monitor] ⚠️ Background check error: {e}")
@@ -1112,7 +1112,7 @@ class JarvisLive:
             if deadline is None or time.monotonic() < deadline:
                 continue
             self._clear_stall()
-            print(f"[JARVIS] ⚠️  No response for {_STALL_LIMIT:.0f}s — "
+            print(f"[LUNA] ⚠️  No response for {_STALL_LIMIT:.0f}s — "
                   f"the live session is not answering. Rebuilding it.")
             self.ui.write_log("SYS: The model stopped answering — reconnecting.")
             self.request_reconnect(keep_context=True, reason="no response")
@@ -2845,11 +2845,11 @@ class JarvisLive:
                     if self._wake_enabled and wake_ok and (first_connect or not self._awake):
                         self._awake = False
                         self.ui.set_state("SLEEPING")
-                        self.ui.write_log("SYS: JARVIS online — sleeping. Say 'Hey Jarvis' to wake me.")
+                        self.ui.write_log("SYS: LUNA online — sleeping. Say the wake phrase to wake me.")
                     else:
                         self._awake = True
                         self.ui.set_state("LISTENING")
-                        self.ui.write_log("SYS: JARVIS online.")
+                        self.ui.write_log("SYS: LUNA online.")
 
                     # What this machine will not permit, said once, on screen.
                     #

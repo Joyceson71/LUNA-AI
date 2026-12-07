@@ -154,7 +154,7 @@ def is_configured() -> bool:
 
 
 def get_assistant_name() -> str:
-    """Return the configured assistant name, or 'JARVIS' if not set."""
+    """Return the configured assistant name, or 'LUNA' if not set."""
     return load_api_keys().get("assistant_name", "LUNA") or "LUNA"
 
 
